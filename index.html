@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard Interativo de Logística</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        h1 { color: #6a1b9a; text-align: center; }
+        
+        /* Estilos do Formulário Interativo */
+        .form-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+        }
+        .form-container input {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            outline: none;
+        }
+        .btn-add {
+            background-color: #6a1b9a;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-add:hover { background-color: #4a148c; }
+
+        /* Estilos dos KPIs e Gráficos */
+        .kpi-container {
+            display: flex; justify-content: space-around; margin-bottom: 30px;
+        }
+        .kpi-card {
+            background: white; padding: 20px; border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); text-align: center; width: 30%;
+        }
+        .kpi-card h3 { margin: 0 0 10px 0; color: #555; font-size: 16px; }
+        .kpi-card p { margin: 0; font-size: 28px; font-weight: bold; color: #6a1b9a; }
+        .charts-container {
+            display: flex; justify-content: space-between; margin-bottom: 30px;
+        }
+        .chart-card {
+            background: white; padding: 20px; border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); width: 45%;
+        }
+
+        /* Estilos da Tabela */
+        table {
+            width: 100%; border-collapse: collapse; background: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-radius: 8px; overflow: hidden;
+        }
+        th, td { padding: 15px; text-align: center; border-bottom: 1px solid #eee; }
+        th { background-color: #6a1b9a; color: white; font-weight: bold; }
+        .atraso-critico { background-color: #ffebee; color: #c62828; font-weight: bold; }
+        .atraso-medio { background-color: #fff3e0; color: #e65100; font-weight: bold; }
+        .atraso-leve { background-color: #fdfae6; color: #af9c00; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>📦 Dashboard Inteligente e Interativo</h1>
+
+    <form class="form-container" id="formAdicionar">
+        <strong style="color: #6a1b9a;">Adicionar Entrega:</strong>
+        <input type="number" id="inputId" placeholder="ID (ex: 311)" required>
+        <input type="text" id="inputTransp" placeholder="Transportadora" required>
+        <input type="text" id="inputRegiao" placeholder="Região" required>
+        <input type="number" id="inputPrazo" placeholder="Prazo (Dias)" required>
+        <input type="number" id="inputReais" placeholder="Dias Reais" required>
+        <button type="submit" class="btn-add">Adicionar e Atualizar</button>
+    </form>
+
+    <div class="kpi-container">
+        <div class="kpi-card">
+            <h3>Total de Entregas</h3>
+            <p id="kpi-total">0</p>
+        </div>
+        <div class="kpi-card">
+            <h3>Entregas em Atraso</h3>
+            <p id="kpi-atrasos">0</p>
+        </div>
+        <div class="kpi-card">
+            <h3>Taxa de Atraso</h3>
+            <p id="kpi-taxa">0%</p>
+        </div>
+    </div>
+
+    <div class="charts-container">
+        <div class="chart-card"><canvas id="graficoTransportadora"></canvas></div>
+        <div class="chart-card"><canvas id="graficoRegiao"></canvas></div>
+    </div>
+
+    <h2 style="color: #6a1b9a;">⚠️ Priorização Automática de Entregas Críticas</h2>
+    <table id="tabelaAtrasos">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Transportadora</th>
+                <th>Região</th>
+                <th>Prazo</th>
+                <th>Dias Reais</th>
+                <th>Atraso</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <script>
+        // Base de dados inicial
+        let entregas = [
+            { id: 301, transp: 'RotaMax', regiao: 'Sudeste', prazo: 3, reais: 7 },
+            { id: 302, transp: 'ViaCargo', regiao: 'Sul', prazo: 5, reais: 5 },
+            { id: 303, transp: 'FlashLog', regiao: 'Nordeste', prazo: 4, reais: 9 },
+            { id: 304, transp: 'RotaMax', regiao: 'Norte', prazo: 6, reais: 4 },
+            { id: 305, transp: 'ViaCargo', regiao: 'Centro-Oeste', prazo: 2, reais: 6 },
+            { id: 306, transp: 'FlashLog', regiao: 'Sul', prazo: 5, reais: 12 },
+            { id: 307, transp: 'RotaMax', regiao: 'Sul', prazo: 6, reais: 9 },
+            { id: 308, transp: 'ViaCargo', regiao: 'Sudeste', prazo: 3, reais: 4 },
+            { id: 309, transp: 'FlashLog', regiao: 'Norte', prazo: 5, reais: 5 },
+            { id: 310, transp: 'ViaCargo', regiao: 'Nordeste', prazo: 4, reais: 8 }
+        ];
+
+        // Variáveis para guardar as instâncias dos gráficos e poder apagá-las ao atualizar
+        let chartTranspInstance = null;
+        let chartRegiaoInstance = null;
+
+        // Função principal que calcula tudo e desenha na tela
+        function atualizarDashboard() {
+            let entregasAtrasadas = [];
+            let contagemTransp = {};
+            let contagemRegiao = {};
+
+            // Filtra, calcula atraso e agrupa
+            entregas.forEach(e => {
+                if (e.reais > e.prazo) {
+                    const diasAtraso = e.reais - e.prazo;
+                    entregasAtrasadas.push({ ...e, diasAtraso });
+                    contagemTransp[e.transp] = (contagemTransp[e.transp] || 0) + 1;
+                    contagemRegiao[e.regiao] = (contagemRegiao[e.regiao] || 0) + 1;
+                }
+            });
+
+            // Ordena tabela
+            entregasAtrasadas.sort((a, b) => b.diasAtraso - a.diasAtraso);
+
+            // Atualiza KPIs
+            document.getElementById('kpi-total').innerText = entregas.length;
+            document.getElementById('kpi-atrasos').innerText = entregasAtrasadas.length;
+            let taxa = entregas.length > 0 ? (entregasAtrasadas.length / entregas.length) * 100 : 0;
+            document.getElementById('kpi-taxa').innerText = taxa.toFixed(1) + '%';
+
+            // Atualiza Tabela
+            const tbody = document.querySelector('#tabelaAtrasos tbody');
+            tbody.innerHTML = ''; // Limpa a tabela antes de redesenhar
+            entregasAtrasadas.forEach(e => {
+                const tr = document.createElement('tr');
+                if (e.diasAtraso >= 5) tr.className = 'atraso-critico';
+                else if (e.diasAtraso >= 3) tr.className = 'atraso-medio';
+                else tr.className = 'atraso-leve';
+
+                tr.innerHTML = `
+                    <td>${e.id}</td>
+                    <td>${e.transp}</td>
+                    <td>${e.regiao}</td>
+                    <td>${e.prazo}</td>
+                    <td>${e.reais}</td>
+                    <td>+ ${e.diasAtraso} dias</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Atualiza Gráficos (Destrói os antigos se existirem para evitar sobreposição)
+            if (chartTranspInstance) chartTranspInstance.destroy();
+            if (chartRegiaoInstance) chartRegiaoInstance.destroy();
+
+            const ctxTransp = document.getElementById('graficoTransportadora').getContext('2d');
+            chartTranspInstance = new Chart(ctxTransp, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(contagemTransp),
+                    datasets: [{ label: 'Atrasos', data: Object.values(contagemTransp), backgroundColor: '#ab47bc' }]
+                },
+                options: { responsive: true, plugins: { title: { display: true, text: 'Atrasos por Transportadora' } } }
+            });
+
+            const ctxRegiao = document.getElementById('graficoRegiao').getContext('2d');
+            chartRegiaoInstance = new Chart(ctxRegiao, {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(contagemRegiao),
+                    datasets: [{ data: Object.values(contagemRegiao), backgroundColor: ['#4a148c', '#7b1fa2', '#ab47bc', '#e1bee7', '#f3e5f5'] }]
+                },
+                options: { responsive: true, plugins: { title: { display: true, text: 'Proporção por Região' } } }
+            });
+        }
+
+        // Lógica do botão de adicionar
+        document.getElementById('formAdicionar').addEventListener('submit', function(evento) {
+            evento.preventDefault(); // Impede a página de recarregar
+            
+            const novaEntrega = {
+                id: parseInt(document.getElementById('inputId').value),
+                transp: document.getElementById('inputTransp').value,
+                regiao: document.getElementById('inputRegiao').value,
+                prazo: parseInt(document.getElementById('inputPrazo').value),
+                reais: parseInt(document.getElementById('inputReais').value)
+            };
+
+            entregas.push(novaEntrega); // Adiciona na lista
+            atualizarDashboard(); // Refaz tudo na tela
+            this.reset(); // Limpa os campos do formulário
+        });
+
+        // Roda a função pela primeira vez para carregar os dados iniciais
+        atualizarDashboard();
+    </script>
+</body>
+</html>
